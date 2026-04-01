@@ -24,7 +24,6 @@ const loading = ref(false)
 const formRef = ref()
 const showPassword = ref(false)
 const isTyping = ref(false)
-const passwordValue = ref('')
 const error = ref('')
 
 const formState = reactive<LoginValues>({
@@ -44,19 +43,19 @@ const rules = {
 }
 
 const handleLogin = async () => {
-  // 同步密码值到表单状态
-  formState.password = passwordValue.value
-  
+  // 清除之前的错误消息
+  error.value = ''
+
   try {
     await formRef.value.validate()
     loading.value = true
     error.value = ''
-    
+
     // 测试用账号密码
     const { data } = await mockLogin(formState)
     localStorage.setItem('access_token', data.access_token)
     message.success('登录成功！')
-    
+
     // 延跳转以便看到成功消息
     setTimeout(() => {
       window.location.href = '/'
@@ -65,13 +64,20 @@ const handleLogin = async () => {
     console.log('表单验证失败:', e)
     if (e.errorFields && e.errorFields.length > 0) {
       const firstError = e.errorFields[0]
-      message.error(firstError.errors[0] || '请检查输入')
+      error.value = firstError.errors[0] || '请检查输入'
+      message.error(error.value)
     } else {
       message.error('登录失败，请重试')
     }
   } finally {
     loading.value = false
   }
+}
+
+const clearPasswordError = () => {
+  // 当用户开始输入密码时，清除表单验证错误消息
+  formRef.value.clearValidate('password')
+  error.value = ''
 }
 </script>
 
@@ -93,7 +99,7 @@ const handleLogin = async () => {
         <AnimatedCharacters
           :is-typing="isTyping"
           :show-password="showPassword"
-          :password-length="passwordValue.length"
+          :password-length="formState.password.length"
         />
       </div>
 
@@ -150,7 +156,7 @@ const handleLogin = async () => {
           <div :class="styles.fieldLabel">密码</div>
           <a-form-item name="password">
             <a-input
-              v-model:value="passwordValue"
+              v-model:value="formState.password"
               :type="showPassword ? 'text' : 'password'"
               placeholder="输入您的密码"
               @input="clearPasswordError"
